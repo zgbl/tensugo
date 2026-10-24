@@ -5,6 +5,7 @@ on:
     branches: ["main"]
     paths:
       - "docs/**"
+      - "scripts/check-update-notice.mjs"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 
@@ -26,6 +27,9 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+
+      - name: Validate Desktop update notice
+        run: node scripts/check-update-notice.mjs
 
       - name: Configure Pages
         uses: actions/configure-pages@v6

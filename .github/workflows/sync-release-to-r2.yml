@@ -1,5 +1,6 @@
 name: Sync Release to Cloudflare R2
 
+# 仅复制已发布的 GitHub Release 附件到 Cloudflare R2；不拉取源码、不编译、不打包。
 # 每次发布 GitHub Release 时，把该 release 的所有安装包自动同步到 Cloudflare R2 bucket，
 # 用作 CDN 下载源（绕过 Cloudflare 网页端 300MB 上传限制）。
 # 公开下载地址（自定义域名）: https://download.tensugo.com/releases/<TAG>/<文件名>
@@ -28,8 +29,6 @@ jobs:
   sync:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
-
       - name: Determine release tag
         id: tag
         env:
@@ -68,13 +67,26 @@ jobs:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
           AWS_DEFAULT_REGION: auto
+          CF_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
         run: |
+          set -euo pipefail
+          # 去掉 R2_ACCOUNT_ID 里可能误带的多余空白
+          ACCT="$(printf '%s' "$CF_ACCOUNT_ID" | tr -d '[:space:]')"
+          if ! printf '%s' "$ACCT" | grep -Eq '^[a-f0-9]{32}$'; then
+            echo "::error::R2_ACCOUNT_ID 不是有效的 32 位 Cloudflare 账户 ID。清理空白后为 [${ACCT}]，应为 32 位十六进制，例如 0848696a9f93f46e062babfc1e950291。请到 仓库 Settings > Secrets 核对。"
+            exit 1
+          fi
+          ENDPOINT="https://$ACCT.r2.cloudflarestorage.com"
           DEST="s3://${{ env.R2_BUCKET }}/releases/${{ steps.tag.outputs.tag }}"
-          ENDPOINT="https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
+          echo "R2 S3 endpoint: $ENDPOINT"
           echo "Syncing to: $DEST"
+          # --checksum-algorithm SHA256: 按内容哈希判断是否已存在且相同，
+          # 内容没变的文件跳过（避免每次重跑全量重传），内容变了（即使大小相同）也会重传。
+          # gh release download 的文件时间戳都是当前时间，所以不能靠时间戳判断，必须靠哈希。
           aws s3 sync assets/ "$DEST" \
             --endpoint-url "$ENDPOINT" \
-            --delete
+            --delete \
+            --checksum-algorithm SHA256
           echo "--- Objects in bucket ---"
           aws s3 ls "$DEST" --endpoint-url "$ENDPOINT" --recursive
 

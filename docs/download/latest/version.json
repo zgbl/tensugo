@@ -1,0 +1,15 @@
+{
+  "enabled": false,
+  "version": "0.0.0",
+  "pages": {
+    "windows": "https://www.tensugo.com/download/latest/windows-x64/",
+    "macos": "https://www.tensugo.com/download/latest/macos-apple-silicon/"
+  },
+  "notes": {
+    "zh": "",
+    "en": "",
+    "ja": "",
+    "ko": ""
+  },
+  "mandatory": false
+}
